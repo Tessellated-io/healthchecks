@@ -14,6 +14,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Use private tessellated-io/github-actions@v1. Public repos can't access private actions, so clone the actions repo locally and
+      # rewrite references to point the actions correctly
+      - name: Checkout private actions
+        uses: actions/checkout@v7
+        with:
+          repository: tessellated-io/github-actions
+          ref: v1
+          token: ${{ secrets.GH_ACCESS_TOKEN }}
+          path: .private-actions
+          persist-credentials: false
+
+      - name: Rewrite private action references
+        shell: bash
+        run: |
+          find .private-actions -type f \
+            \( -name action.yml -o -name action.yaml \) \
+            -exec sed -i -E \
+              's#(uses:[[:space:]]*)\$/#\1./.private-actions/#g' \
+              {} +
+
       - name: build healthchecks
         uses: tessellated-io/github-actions/go/build-module@v1
         with:
@@ -26,6 +46,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Use private tessellated-io/github-actions@v1. Public repos can't access private actions, so clone the actions repo locally and
+      # rewrite references to point the actions correctly
+      - name: Checkout private actions
+        uses: actions/checkout@v7
+        with:
+          repository: tessellated-io/github-actions
+          ref: v1
+          token: ${{ secrets.GH_ACCESS_TOKEN }}
+          path: .private-actions
+          persist-credentials: false
+
+      - name: Rewrite private action references
+        shell: bash
+        run: |
+          find .private-actions -type f \
+            \( -name action.yml -o -name action.yaml \) \
+            -exec sed -i -E \
+              's#(uses:[[:space:]]*)\$/#\1./.private-actions/#g' \
+              {} +
+
       - name: test healthchecks
         uses: tessellated-io/github-actions/go/test-module@v1
         with:
@@ -37,6 +77,26 @@ jobs:
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v7
+
+      # Use private tessellated-io/github-actions@v1. Public repos can't access private actions, so clone the actions repo locally and
+      # rewrite references to point the actions correctly
+      - name: Checkout private actions
+        uses: actions/checkout@v7
+        with:
+          repository: tessellated-io/github-actions
+          ref: v1
+          token: ${{ secrets.GH_ACCESS_TOKEN }}
+          path: .private-actions
+          persist-credentials: false
+
+      - name: Rewrite private action references
+        shell: bash
+        run: |
+          find .private-actions -type f \
+            \( -name action.yml -o -name action.yaml \) \
+            -exec sed -i -E \
+              's#(uses:[[:space:]]*)\$/#\1./.private-actions/#g' \
+              {} +
 
       - name: lint healthchecks
         uses: tessellated-io/github-actions/go/lint@v1
