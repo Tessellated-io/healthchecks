@@ -25,7 +25,6 @@ type CreateCheckPayload struct {
 	Grace    int      `json:"grace"`
 	Unique   []string `json:"unique"`
 	Channels string   `json:"channels"`
-	ApiKey   string   `json:"api_key"`
 }
 
 type healthClient struct {
@@ -125,7 +124,6 @@ func (hc *healthClient) UpsertCheck(slug string) error {
 		Grace:    hc.gracePeriodSeconds,
 		Unique:   []string{"name", "slug"},
 		Channels: "*",
-		ApiKey:   hc.apiKey,
 	}
 
 	payload, err := json.Marshal(createCheckPayload)
@@ -133,7 +131,15 @@ func (hc *healthClient) UpsertCheck(slug string) error {
 		return err
 	}
 
-	resp, err := hc.client.Post(url, "application/json", bytes.NewBuffer(payload))
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("X-Api-Key", hc.apiKey)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := hc.client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -142,5 +148,6 @@ func (hc *healthClient) UpsertCheck(slug string) error {
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("unexpected code from HTTP to %s: HTTP %d", url, resp.StatusCode)
 	}
+
 	return nil
 }
