@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/tessellated-io/pickaxe/log"
+	"github.com/tessellated-io/fractal/core/log"
 )
 
 type HealthClient interface {
