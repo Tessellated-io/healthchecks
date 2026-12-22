@@ -2,7 +2,7 @@ github.com/dpotapov/slogpfx v0.0.0-20230917063348-41a73c95c536 h1:3ZUyGIhpbUJVL3
 github.com/dpotapov/slogpfx v0.0.0-20230917063348-41a73c95c536/go.mod h1:L9xGyDDA8E/83ucQSIKU/ZU3YfS3BzhyynT0ykxJGCk=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
-github.com/tessellated-io/fractal/core v0.23.13 h1:2vwl85qSxmxmC6D8jGp2GrkNUQQXjDeJ0ZTArzDHuSU=
-github.com/tessellated-io/fractal/core v0.23.13/go.mod h1:gZ9DGIjUl7EZd2kotRThw9Vdh7k0alPmnas+1FtcqJ0=
+github.com/tessellated-io/pickaxe v1.4.4 h1:h1vN3HqKDa/Vr00y4l8RX9W5y0TetXWfFcPKCXxBUeI=
+github.com/tessellated-io/pickaxe v1.4.4/go.mod h1:VVZcCjtwL+jE9KLaHeRYF5bjOBc3Xdcc4PJfVOXVcmw=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
 go.yaml.in/yaml/v3 v3.0.5/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=

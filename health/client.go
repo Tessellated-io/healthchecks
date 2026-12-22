@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/tessellated-io/fractal/core/log"
+	"github.com/tessellated-io/pickaxe/log"
 )
 
 // Reports to healthchecks.io. Every call honors ctx: canceling it aborts the request in flight, so a caller shutting down is never held
