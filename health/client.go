@@ -1,21 +1,24 @@
-package health
+package healthchecksio
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"time"
 
-	"github.com/tessellated-io/fractal/core/log"
+	"github.com/tessellated-io/pickaxe/log"
 )
 
+// Reports to healthchecks.io. Every call honors ctx: canceling it aborts the request in flight, so a caller shutting down is never held
+// waiting on the network.
 type HealthClient interface {
-	UpsertCheck(slug string) error
+	UpsertCheck(ctx context.Context, slug string) error
 
-	SendSuccess(slug string) error
-	SendFailure(slug string) error
+	SendSuccess(ctx context.Context, slug string) error
+	SendFailure(ctx context.Context, slug string) error
 }
 
 type CreateCheckPayload struct {
@@ -25,14 +28,18 @@ type CreateCheckPayload struct {
 	Grace    int      `json:"grace"`
 	Unique   []string `json:"unique"`
 	Channels string   `json:"channels"`
+	ApiKey   string   `json:"api_key"`
 }
 
 type healthClient struct {
-	pingKey            string
-	apiKey             string
-	createNewChecks    bool
-	timeoutSeconds     int
-	gracePeriodSeconds int
+	pingKey         string
+	apiKey          string
+	createNewChecks bool
+
+	// How long healthchecks.io waits for the next ping before considering the check late, and the extra allowance after that before
+	// it alerts. Sent to the API in whole seconds.
+	timeout     time.Duration
+	gracePeriod time.Duration
 
 	client *http.Client
 	logger *log.Logger
@@ -40,7 +47,7 @@ type healthClient struct {
 
 var _ HealthClient = (*healthClient)(nil)
 
-func NewHealthClient(logger *log.Logger, apiKey, pingKey string, createNewChecks bool, timeoutSeconds, gracePeriodSeconds int) HealthClient {
+func NewHealthClient(logger *log.Logger, apiKey, pingKey string, createNewChecks bool, timeout, gracePeriod time.Duration) HealthClient {
 	prefixedLogger := logger.ApplyPrefix("[HEALTHCHECKS] 🩺")
 
 	client := &http.Client{
@@ -48,59 +55,47 @@ func NewHealthClient(logger *log.Logger, apiKey, pingKey string, createNewChecks
 	}
 
 	return &healthClient{
-		pingKey:            pingKey,
-		apiKey:             apiKey,
-		createNewChecks:    createNewChecks,
-		client:             client,
-		logger:             prefixedLogger,
-		timeoutSeconds:     timeoutSeconds,
-		gracePeriodSeconds: gracePeriodSeconds,
+		pingKey:         pingKey,
+		apiKey:          apiKey,
+		createNewChecks: createNewChecks,
+		timeout:         timeout,
+		gracePeriod:     gracePeriod,
+		client:          client,
+		logger:          prefixedLogger,
 	}
 }
 
 // HealthCheck Interface
 
-func (hc *healthClient) SendSuccess(slug string) error {
+func (hc *healthClient) SendSuccess(ctx context.Context, slug string) error {
 	logger := hc.logger.With("slug", slug)
 	logger.Info("sending success")
 
-	if hc.createNewChecks {
-		err := hc.UpsertCheck(slug)
-		if err != nil {
-			return err
-		}
-	}
-
-	url := fmt.Sprintf("https://hc-ping.com/%s/%s", hc.pingKey, slug)
-
-	resp, err := hc.client.Get(url)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
-	logger.Debug("got response from success call", "response", string(body), "status", resp.StatusCode)
-
-	return nil
+	return hc.ping(ctx, slug, fmt.Sprintf("https://hc-ping.com/%s/%s", hc.pingKey, slug), logger)
 }
 
-func (hc *healthClient) SendFailure(slug string) error {
+func (hc *healthClient) SendFailure(ctx context.Context, slug string) error {
 	logger := hc.logger.With("slug", slug)
 	logger.Info("sending failure")
 
+	return hc.ping(ctx, slug, fmt.Sprintf("https://hc-ping.com/%s/%s/fail", hc.pingKey, slug), logger)
+}
+
+// Pings the given url, upserting the check first if configured to
+func (hc *healthClient) ping(ctx context.Context, slug, url string, logger *log.Logger) error {
 	if hc.createNewChecks {
-		err := hc.UpsertCheck(slug)
+		err := hc.UpsertCheck(ctx, slug)
 		if err != nil {
 			return err
 		}
 	}
-	url := fmt.Sprintf("https://hc-ping.com/%s/%s/fail", hc.pingKey, slug)
 
-	resp, err := hc.client.Get(url)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+
+	resp, err := hc.client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -110,33 +105,32 @@ func (hc *healthClient) SendFailure(slug string) error {
 	if err != nil {
 		return err
 	}
-	logger.Debug("got response from failure call", "response", string(body), "status", resp.StatusCode)
+	logger.Debug("got response from ping", "response", string(body), "status", resp.StatusCode)
 
 	return nil
 }
 
-func (hc *healthClient) UpsertCheck(slug string) error {
+func (hc *healthClient) UpsertCheck(ctx context.Context, slug string) error {
 	url := "https://healthchecks.io/api/v3/checks/"
 	createCheckPayload := &CreateCheckPayload{
 		Name:     slug,
 		Slug:     slug,
-		Timeout:  hc.timeoutSeconds,
-		Grace:    hc.gracePeriodSeconds,
+		Timeout:  int(hc.timeout.Seconds()),
+		Grace:    int(hc.gracePeriod.Seconds()),
 		Unique:   []string{"name", "slug"},
 		Channels: "*",
+		ApiKey:   hc.apiKey,
 	}
 
-	payload, err := json.Marshal(createCheckPayload)
+	payload, err := json.Marshal(createCheckPayload) //nolint:gosec // G117: required
 	if err != nil {
 		return err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewBuffer(payload))
 	if err != nil {
 		return err
 	}
-
-	req.Header.Set("X-Api-Key", hc.apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := hc.client.Do(req)
@@ -148,6 +142,5 @@ func (hc *healthClient) UpsertCheck(slug string) error {
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("unexpected code from HTTP to %s: HTTP %d", url, resp.StatusCode)
 	}
-
 	return nil
 }
