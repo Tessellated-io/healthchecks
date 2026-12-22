@@ -16,3 +16,8 @@ within our infrastructure and services.
 ```shell
 go get github.com/tessellated-io/healthchecks
 ```
+
+Import `github.com/tessellated-io/healthchecks` as `healthchecks`. If you used
+the previous `/health` package, drop that suffix from the import path. Pass
+durations such as `5*time.Minute` and `time.Minute` to `NewHealthClient` and a
+context to each request.
